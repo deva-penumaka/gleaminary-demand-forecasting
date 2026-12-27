@@ -1,0 +1,4 @@
+// Create each measure separately in Power BI. Format as percentage.
+WAPE = IF(HASONEVALUE('forecast'[model]), DIVIDE(SUM('forecast'[abs_error]), SUM('forecast'[actual])))
+
+Forecast Bias = IF(HASONEVALUE('forecast'[model]), DIVIDE(SUM('forecast'[error]), SUM('forecast'[actual])))

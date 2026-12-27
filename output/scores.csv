@@ -1,0 +1,25 @@
+period,model,wape_pct,bias_pct
+All weeks,Gradient boosting,35.548,-1.045
+All weeks,4-week average,39.007,-4.776
+All weeks,In-stock average,40.74,-3.015
+All weeks,Last week,42.193,-2.504
+2024-05-29,Gradient boosting,33.927,4.209
+2024-05-29,4-week average,37.229,0.258
+2024-05-29,In-stock average,39.554,2.722
+2024-05-29,Last week,41.079,1.675
+2024-06-05,Gradient boosting,37.335,1.975
+2024-06-05,4-week average,40.571,-0.061
+2024-06-05,In-stock average,42.554,2.081
+2024-06-05,Last week,43.88,-0.838
+2024-06-12,Gradient boosting,34.928,1.519
+2024-06-12,4-week average,38.5,-0.935
+2024-06-12,In-stock average,40.062,0.529
+2024-06-12,Last week,43.106,-1.115
+2024-06-19,Gradient boosting,36.062,-9.598
+2024-06-19,4-week average,39.024,-12.329
+2024-06-19,In-stock average,40.366,-10.98
+2024-06-19,Last week,41.239,-11.587
+2024-06-26,Gradient boosting,35.425,-1.954
+2024-06-26,4-week average,39.616,-9.115
+2024-06-26,In-stock average,41.158,-7.627
+2024-06-26,Last week,41.831,0.277

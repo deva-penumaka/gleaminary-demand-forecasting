@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forecast review · Gleaminary</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061326;color:#eff6ff;font:16px/1.5 "Segoe UI",Arial,sans-serif;--mint:#77f2ca;--dim:#aec2db;--edge:#243951;--amber:#ffcb80}main{width:min(1160px,93%);margin:auto}header,nav,.row,footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px}header,footer{justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--edge)}header b{font-size:21px;letter-spacing:-.7px}i{font-style:normal;color:var(--mint)}small,footer,p{color:var(--dim)}small{font-size:14px}button,select{font:inherit;color:inherit;border:1px solid #39506b;border-radius:8px;background:#0d2139;min-height:44px;padding:9px 15px;cursor:pointer}button:hover,select:hover{border-color:var(--mint)}button[aria-pressed=true]{background:var(--mint);color:#031d26;border-color:transparent;font-weight:650}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--amber)}h1,h2,p{margin:0}h1{font-size:clamp(32px,4vw,52px);line-height:1.12;letter-spacing:-.05em;margin:25px 0 8px}h2{font-size:21px;letter-spacing:-.4px}.kicker,label{color:var(--mint);font:12px/1.5 monospace;letter-spacing:1.5px;text-transform:uppercase}nav{margin:20px 0}section,.tile,details{border:1px solid var(--edge);border-radius:14px;background:#0a1c32;padding:20px}.grid,.stats{display:grid;gap:14px;margin:14px 0;grid-template-columns:1.4fr 1fr}.stats{grid-template-columns:repeat(4,1fr)}.tile{padding:14px 18px}.big{font-weight:650;letter-spacing:-1px;font-size:clamp(27px,3vw,38px);font-variant-numeric:tabular-nums}.mint,a{color:var(--mint)}.amber{color:var(--amber)}select{display:block;font:15px "Segoe UI",sans-serif;letter-spacing:normal;text-transform:none;color:white;margin-top:4px;width:100%}.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.filters label{flex:1;min-width:180px}.bar{background:#192f49;height:9px;border-radius:5px;margin:7px 0 13px}.bar div{height:100%;border-radius:5px;background:#85a5cb}.spread{justify-content:space-between}.score{width:100%;text-align:left;padding:4px 0;border:0;background:transparent;color:#cddbed}.score[aria-pressed=true]{background:transparent;color:var(--mint)}.score[aria-pressed=true] .bar div{background:var(--mint)}.score b{font-variant-numeric:tabular-nums}section p{margin:10px 0}svg{display:block;width:100%;overflow:visible}.note{border-left:3px solid var(--mint);padding:12px 16px;background:#0a2937;border-radius:0 8px 8px 0;margin:14px 0}.note p{color:#d8e8f1}summary{cursor:pointer}details{margin:15px 0;font-size:15px}details p{margin-top:12px}footer{font-size:13px;border-top:1px solid var(--edge);margin-top:22px}a{overflow-wrap:anywhere}.hist{display:flex;align-items:end;height:220px;gap:10px;margin:16px 0}.hist div{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:end;height:100%}.hist span{display:block;margin:5px auto;width:68%;background:var(--mint);border-radius:5px 5px 0 0}.hist small{font-size:13px}.hidden,[hidden]{display:none!important}
+@media(max-width:880px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}section{padding:16px}header small{font-size:12px}}@media(max-width:550px){body{font-size:15px}.stats,.grid{gap:8px}.tile{padding:10px}.tile small{font-size:12px}button{padding:8px 10px}nav{gap:6px}.hist{gap:3px}.hist small{font-size:11px}section{padding:12px}.row{gap:7px}.filters label{min-width:145px}header{gap:4px}}
+</style>
+<main><header><b><i>◈</i> Gleaminary</b><small>Deva Penumaka &nbsp; / &nbsp; Supply chain lab</small></header>
+<h1>What did the shelf hide?</h1>
+<p>Fresh retail · Historical replay · May 29 – July 2, 2024 · 50,000 store–product pairs</p>
+<nav aria-label="Analysis"><button id="overview" aria-pressed="true" onclick="view(0)">Forecast review</button><button id="caseBtn" aria-pressed="false" onclick="view(1)">Stockout investigation</button></nav>
+<div id="review">
+<div class="filters"><label>Forecast window<select id="week"><option value="">All five weeks</option></select></label><label>Recorded stockout hours<select id="group"><option value="">All observations</option><option>No recorded outage</option><option>1–3 hours</option><option>4+ hours</option></select></label><button onclick="reset()">Reset</button></div>
+<div id="results" aria-live="polite"></div>
+<div class="row"><button onclick="miss()">Inspect June 19 miss ↗</button><button onclick="downloadCSV()">Export daily scores ↓</button></div></div>
+<div id="cases" hidden><div class="row"><button id="a" onclick="example(0)">Case A · 12 hours out</button><button id="b" onclick="example(1)">Case B · No outage recorded</button></div><div id="story"></div></div>
+<details><summary>Method, data and limitations</summary>
+<p>Five consecutive seven-day forecasts, each made before Wednesday using only the previous 28 days. One frozen gradient boosting model was fitted on four earlier weeks using a seeded sample of 10,000 series. Inputs include recent sales, variability, weekday and historical availability. No future sales, outages, weather or realised discounts enter features. The outage filter is retrospective.</p>
+<p>Last week repeats the same weekday. The four-week average uses four matching weekdays. The in-stock average excludes days with recorded outages, falling back to all four if needed. Selection can bias that average.</p>
+<p>WAPE = sum of absolute store–product–day errors / total sales. Bias = sum of (forecast − sales) / total sales. Both use percentages. Positive bias means overforecasting. Chart totals can hide offsetting item errors. Scores describe recorded sales only. The two selected examples illustrate possible investigations, not typical effects.</p>
+<p>Source: <a href="https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K">FreshRetailNet-50K</a>, Wang et al. (2025), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Derived forecasts and aggregates by Gleaminary. Quantities are normalized. No retailer identity, actual cases, Canadian demand or employer data are inferred.</p></details>
+<footer><span>Gleaminary &nbsp; / &nbsp; Independent analysis · Offline edition</span><a href="https://arxiv.org/abs/2505.16319">Dataset paper ↗</a></footer></main>
+<script>
+const D=__PAYLOAD__, $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-CA',{maximumFractionDigits:1}), pct=n=>n.toFixed(2)+'%', short=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+let model=3;
+for(let w of new Set(D.rows.map(r=>r[0])))$('week').add(new Option(short(w)+' – '+short(D.rows.filter(r=>r[0]==w).at(-1)[1]),w));
+function selectRows(){return D.rows.filter(r=>(!$('week').value||r[0]==$('week').value)&&(!$('group').value||r[2]==$('group').value))}
+function totals(rows){
+ const sum=i=>rows.reduce((a,r)=>a+r[i],0);
+ return {n:sum(4),actual:sum(5),forecast:sum(6),w:100*sum(7)/sum(5),bias:100*sum(8)/sum(5)}
+}
+function tile(label,value,sub,color=''){return '<div class="tile"><small>'+label+'</small><div class="big '+color+'">'+value+'</div><small>'+sub+'</small></div>'}
+function chart(rows){
+ const days=[...new Set(rows.map(r=>r[1]))], data=days.map(d=>totals(rows.filter(r=>r[1]==d)));
+ const top=Math.ceil(Math.max(...data.flatMap(r=>[r.actual,r.forecast]))/4000)*4000;
+ let svg='<svg viewBox="0 0 540 218" role="img" aria-label="Daily total recorded sales versus forecast, normalized quantities"><g fill="#aec2db" font-size="13">';
+ const X=i=>55+450*i/(days.length-1),Y=v=>183-160*v/top;
+ for(let i=0;i<=4;i++){let y=Y(top*i/4);svg+='<path d="M55 '+y+'H505" stroke="#28415d"/><text x="47" text-anchor="end" y="'+(y+4)+'">'+top*i/4000+'k</text>'}
+ days.forEach((d,i)=>{if(days.length===7||i%7===0||i===days.length-1)svg+='<text text-anchor="middle" x="'+X(i)+'" y="207">'+short(d)+'</text>'});
+ for(let key of ['actual','forecast']){
+ let c=key=='actual'?'#77f2ca':'#ffcb80';
+ svg+='<polyline fill="none" stroke="'+c+'" stroke-width="2.7" '+(key=='forecast'?'stroke-dasharray="6 4"':'')+' points="'+data.map((v,i)=>X(i)+','+Y(v[key])).join(' ')+'"/>';
+ data.forEach((v,i)=>svg+='<circle cx="'+X(i)+'" cy="'+Y(v[key])+'" r="3" fill="'+c+'"><title>'+short(days[i])+' '+key+' '+fmt(v[key])+'</title></circle>')
+ }
+ return svg+'</g></svg>'
+}
+function draw(){
+ let rows=selectRows(), scores=D.names.map(n=>totals(rows.filter(r=>r[3]==n))), sel=rows.filter(r=>r[3]==D.names[model]),s=scores[model],gain=scores[1].w-s.w, best=scores.findIndex(x=>x.w===Math.min(...scores.map(o=>o.w)));
+ let flag=totals(sel.filter(r=>r[2]!='No recorded outage')).n;
+ $('results').innerHTML='<div class="stats">'+tile('WAPE',pct(s.w),'Lower is better','mint')+tile('Signed bias',(s.bias>0?'+':'')+pct(s.bias),s.bias<0?'Underforecast':'Overforecast','amber')+tile('Store–product days',fmt(s.n),'Same sample per model')+tile('With a stockout',pct(100*flag/s.n),fmt(flag)+' observations')+'</div>'+
+ '<div class="grid"><section><div class="kicker">'+D.names[model]+'</div><h2>Daily sales vs. forecast</h2><small><i>━ Recorded sales</i> &nbsp; <span class="amber">┄ Forecast</span> &nbsp; · Normalized units</small>'+chart(sel)+'</section>'+
+ '<section><h2>Forecast error</h2><small>Choose a model to update the chart and metrics.</small>'+
+ scores.map((v,i)=>'<button class="score" aria-pressed="'+(i==model)+'" onclick="choose('+i+')"><span class="row spread"><span>'+D.names[i]+'</span><b>'+pct(v.w)+'</b></span><div class="bar"><div style="width:'+v.w/Math.max(...scores.map(x=>x.w))*100+'%"></div></div></button>').join('')+'</section></div>'+
+ '<div class="note"><b>'+D.names[best]+' has the lowest WAPE for this selection.</b><p>'+(model==1?'This is the comparison baseline.':D.names[model]+' scores '+Math.abs(gain).toFixed(2)+' percentage points '+(gain>0?'better':'worse')+' than the four-week average.')+' '+(s.bias < -5?'Review the shortfall by product and store before committing supply.':s.bias>5?'Review overforecasting before building perishable inventory.':'Check individual items for offsetting errors.')+' '+($('group').value?'This retrospective slice changes its mix of products each day.':'')+'</p></div>'
+}
+function choose(i){model=i;draw();document.querySelectorAll('.score')[i].focus({preventScroll:true})}
+function reset(){model=3;$('week').value=$('group').value='';draw()}
+function miss(){reset();$('week').value='2024-06-19';draw()}
+function view(i){$('review').hidden=!!i;$('cases').hidden=!i;$('overview').setAttribute('aria-pressed',!i);$('caseBtn').setAttribute('aria-pressed',!!i);if(i)example(0)}
+function example(i){
+ $('a').setAttribute('aria-pressed',!i);$('b').setAttribute('aria-pressed',!!i);
+ const c=D.cases[i],h=c.history,max=Math.max(...h);
+ $('story').innerHTML='<div class="grid"><section><div class="kicker">Store '+c.pair[0]+' · Product '+c.pair[1]+'</div><h2>Five Tuesdays, one product</h2><small>Normalized sales · hours out of stock below each date</small><div class="hist">'+h.map((v,j)=>'<div><b>'+v.toFixed(1)+'</b><span style="height:'+v/max*62+'%;background:'+(j==4?'#ffcb80':'#77f2ca')+'"></span><small>'+['Jun 4','Jun 11','Jun 18','Jun 25','Jul 2'][j]+'</small><small class="'+(c.hours[j]?'amber':'')+'">'+c.hours[j]+' h</small></div>').join('')+'</div></section><section><div class="kicker">July 2 · Review decision</div><h2>Should we lower the plan?</h2><p>Sales fell '+pct(100*(1-h[4]/h[3]))+' from June 25. The model forecast '+c.forecast[3].toFixed(1)+' against '+h[4].toFixed(1)+' observed.</p><div class="note">'+(i?'No outage was recorded in the tracked window. Check promotion history and whether the prior Tuesday was unusually strong before changing the plan.':'The shelf was empty for 12 tracked hours. Check replenishment timing and hourly availability before accepting a lower forecast.')+'</div><small>The forecast gap cannot establish how many sales were lost.</small></section></div>'
+}
+function downloadCSV(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['week,day,outage,model,rows_scored,actual,forecast,abs_error,error',...selectRows().map(r=>r.join(','))].join('\n')],{type:'text/csv'}));a.download='forecast-selection.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('week').onchange=$('group').onchange=draw;draw()
+</script></html>

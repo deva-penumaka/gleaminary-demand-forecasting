@@ -1,0 +1,27 @@
+# Raw datasets
+raw/
+
+# Python virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local environment variables
+.env
+.env.*
+
+# Generated database
+output/*.sqlite
+
+# Duplicate standalone dashboard
+/Gleaminary-Forecast.html
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Private interview preparation
+/DEMO.md
