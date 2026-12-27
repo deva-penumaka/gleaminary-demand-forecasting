@@ -1,5 +1,7 @@
 # Fresh Retail Demand Forecasting & Stockout Analytics
 
+[![Forecast CI](https://github.com/deva-penumaka/gleaminary-demand-forecasting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/deva-penumaka/gleaminary-demand-forecasting/actions/workflows/ci.yml)
+
 ## Executive summary
 
 When a shelf is empty, customers may leave without buying. A drop in recorded sales can therefore reflect limited availability even when demand remains strong. Using that drop to set the next order can repeat the shortage.
@@ -154,6 +156,7 @@ All three results are percentages. A zero denominator makes the corresponding me
 | [build.py](build.py), [requirements.txt](requirements.txt), [.gitignore](.gitignore) | Pipeline, pinned dependencies and local file exclusions |
 | [score.sql](score.sql), [measures.dax](measures.dax) | SQL benchmark and Power BI calculations |
 | [template.html](template.html), [test_browser.py](test_browser.py) | Dashboard source and browser checks |
+| [tests/](tests/), [.github/workflows/](.github/workflows/) | Analytical tests, automatic CI and manual full validation |
 | [output/forecast.csv](output/forecast.csv), [output/scores.csv](output/scores.csv), [output/Gleaminary-Forecast.html](output/Gleaminary-Forecast.html) | Generated reports included in the repository |
 
 The local environment `.venv/`, cached inputs `raw/train.parquet` and `raw/eval.parquet`, and generated database `output/forecast.sqlite` are ignored by Git.
@@ -170,6 +173,26 @@ Start-Process -FilePath .\output\Gleaminary-Forecast.html
 ```
 
 The first build needs internet access to download [both Parquet files](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K/tree/main/data) (about 115 MB). The script downloads only missing files and verifies both SHA-256 digests on every run. Investigate a mismatch before replacing a file or changing a digest. Keep Python assertions enabled. Once packages and inputs are available, the build runs offline and rewrites the CSVs, SQLite table and HTML.
+
+## Testing and continuous integration
+
+Run the lightweight checks from the repository root with the Python 3.12 environment above. For a new test environment, the first two lines select and install just the NumPy version pinned in `requirements.txt`. Skip them if the pipeline dependencies are already installed.
+
+```powershell
+$numpy = Get-Content .\requirements.txt | Where-Object { $_ -match '^numpy==' }
+.\.venv\Scripts\python.exe -m pip install $numpy
+.\.venv\Scripts\python.exe -m compileall -q build.py test_browser.py tests
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The [test suite](tests/) checks CSV schemas, dates, observation counts, shared actuals and benchmark values. Synthetic cases exercise metric definitions, invalid records and leakage at the forecast origin. The suite runs [score.sql](score.sql) in memory and reconciles all 24 scores and 420 daily aggregates with the dashboard's embedded JSON.
+
+| GitHub Actions workflow | Trigger | Scope |
+| --- | --- | --- |
+| [Forecast CI](.github/workflows/ci.yml) | Pull requests targeting `main`, pushes to `main` and manual runs | Checks syntax and runs the lightweight suite using the tracked reports. No raw data download or model fitting. |
+| [Full forecast validation](.github/workflows/full-validation.yml) | Manual dispatch only | Installs the pipeline dependencies, preserves the reference reports on the runner, runs the full backtest and tests the regenerated reports. Compares counts and published scores exactly and daily quantities within 0.000001 normalized units. No results are committed or uploaded. |
+
+Because importing `build.py` starts a build, the lightweight tests compile only its `inputs` function against synthetic sales and stockout histories. These tests cannot verify the entire training schedule or reconstruct individual errors from aggregates. Neither workflow exercises Power BI, Excel or browser interactions. The [benchmark expectations](tests/test_reporting.py) apply to the current data and model. Review any changes alongside the regenerated reports.
 
 ### Optional browser checks
 
@@ -204,7 +227,7 @@ The Power BI semantic model, Power BI dashboard and advanced Excel workbook are 
 
 All items below are planned.
 
-1. Add automated tests and continuous integration for data integrity, feature timing, scoring and dashboard behavior.
+1. Extend testing to raw input validation, training target boundaries and automated browser interaction checks in CI.
 2. Automate the data pipeline with versioned inputs and dated forecast snapshots. Extend evaluation across seasons and segment demand by sales volume and variability.
 3. Build a Power BI semantic model and dashboard, advanced Excel reporting and a Gleaminary website integration.
 4. Evaluate stockout-adjusted demand estimation and prediction intervals. Test recovery on masked in-stock periods and validate against independent inventory and order records.

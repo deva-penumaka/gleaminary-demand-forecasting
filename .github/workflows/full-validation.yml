@@ -1,0 +1,40 @@
+name: Full forecast validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Rebuild and compare forecasts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install pipeline dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Preserve tracked reports outside the build directory
+        run: mv output "$RUNNER_TEMP/reference"
+
+      - name: Download verified inputs and run the backtest
+        run: python build.py
+
+      - name: Validate regenerated reports and benchmarks
+        run: python -m unittest discover -s tests -v
+
+      - name: Compare all daily aggregates and scores with the tracked reference
+        run: python tests/compare_reports.py "$RUNNER_TEMP/reference"
