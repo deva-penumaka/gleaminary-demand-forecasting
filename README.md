@@ -1,33 +1,215 @@
-# Gleaminary | What did the shelf hide?
+# Fresh Retail Demand Forecasting & Stockout Analytics
 
-Open output/Gleaminary-Forecast.html in a browser. It includes all the aggregates, charts and example data. No account, server or internet is required to present. Source links need internet. This is a historical sales backtest. This project uses publicly available, anonymized retail data. All results are derived from historical backtesting and do not represent realized commercial outcomes.
+## Executive summary
 
-## Reproduce on Windows PowerShell
+When a shelf is empty, customers may leave without buying. A drop in recorded sales can therefore reflect limited availability even when demand remains strong. Using that drop to set the next order can repeat the shortage.
 
-From this folder, with Python 3.12 installed, run the following.
+This project compares four ways to forecast **seven days of recorded sales** and helps planners investigate forecast misses alongside stockout history. Gradient boosting reduced weighted absolute percentage error (WAPE) by **8.87%** relative to a four-week weekday average in a historical backtest. Estimating unconstrained demand remains a planned extension.
 
-    py -3.12 -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe build.py
+[Download the dashboard](output/Gleaminary-Forecast.html) · [Review the scores](output/scores.csv) · [Explore the data dictionary](docs/data-dictionary.md)
 
-The first run downloads about 110 MB to raw/. Two SHA-256 checks guard against partial downloads and changed inputs. If the source changes, review before updating the hashes. Run normally without Python optimization so assertions stay enabled. After the initial download the analysis can run offline. The optional browser tests use Playwright for Python with its Chromium binary. Install playwright and run python -m playwright install chromium, then python test_browser.py.
+## Business problem
 
-## Research question
+Production planners need to decide how much to make before stores place replenishment orders. Too little supply can cause stockouts and lower customer service levels. Too much can leave stores with excess perishable inventory that expires before it sells.
 
-Can a seven-day sales forecast improve on a four-week weekday average while helping a planner identify when availability warrants investigation?
+Before reducing production after a weak sales week, check when products were available. Pair the forecast with inventory on hand, inbound deliveries, replenishment lead times and remaining shelf life to assess the trade-off between availability and food waste.
 
-- Source: Yangyang Wang et al., FreshRetailNet-50K (2025), https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Paper https://arxiv.org/abs/2505.16319 . Derived analysis, aggregations, example selection and modelling by Gleaminary. No endorsement implied.
-- 4,850,000 normalized store-product-day sales records. Validate IDs, dates, panel completeness, stockout hours and sales. Recorded stockout hours refer to 06:00–22:00. Items are anonymized. Do not interpret as Canadian chicken volume, money or actual lost orders.
-- Training targets May 1–28, 2024. Four weekly origins with 28 preceding days each. Same 10,000 series sampled without replacement with seed 27. 280,000 training examples. HistGradientBoostingRegressor predicts sales divided by the trailing 28-day mean plus 0.1, weighted by this scale. Multiply model output by scale, clip negatives at zero. No future availability or discounts. Equal observation weighting for evaluation.
-- Frozen model, refreshed historical inputs. Forecast all seven days together for each of five non-overlapping Wednesdays from May 29 through June 26. Each origin scores 350,000 observations. Later forecasts may use earlier realized weeks. Final week is the original eval file. Earlier four weeks come from the end of the original train file. Preliminary baseline results were previously examined. This is an exploratory backtest, not a prospective trial.
-- Different forecasts for the same observation share the same actual. Select ONE model before summing actuals. Compute errors first at store-product-day level, then aggregate. Underforecast produces negative bias. Do not average daily WAPE. The chart shows aggregate normalized volumes. Outage slicing uses realized availability only for post-hoc diagnosis. Group membership changes daily.
-- Model performance could reflect prediction of availability constraints. In-stock-only history can overrepresent slower days. To estimate demand recovery, simulate stockouts on fully observed days, mask hourly sales after a cutoff, test recoveries against hidden sales, then validate with real inventory and customer order records. A masked experiment does not identify actual lost demand.
-- No scheduled refresh, production integration, automated replenishment, LLM or live company data. For manufacturer planning, align sales with customer orders, in-transit stock, promotions, shelf life and order lead times. Validate on a longer period including holiday peaks, with lagged forecast snapshots.
+## Key results
 
-## Power BI and Excel
+The historical panel spans **97 days** from March 28 through July 2, 2024. Each of **50,000 store–product combinations** contributes one record per day, giving **4,850,000 historical observations**.
 
-Import output/forecast.csv as UTF-8 with comma delimiter. Each row covers a week start, day, outage segment and model. Use single-select on model. Add day and week slicers, plus a clustered bar chart by model. For WAPE and bias use measures.dax, formatted as percentages. The file also works in Excel via Data > From Text/CSV. Use a PivotTable with model rows, sum of abs_error, sum of error and sum of actual. Divide each error sum by actual outside the pivot and disable grand totals across models. Reconcile against output/scores.csv. The SQLite file includes the same fact table and score.sql provides reproducible aggregation.
+The backtest covers **five rolling evaluation weeks**. Each Wednesday, every model forecasts all 50,000 combinations over a **seven-day horizon**. That gives 350,000 store–product days per week and **1,750,000 evaluated observations** shared by all four models.
 
-## Website handoff
+| Forecast method | WAPE | Signed bias | Relative WAPE reduction vs. four-week average |
+| --- | ---: | ---: | ---: |
+| Previous-week forecast | 42.193% | −2.504% | −8.17% |
+| Four-week weekday average | 39.007% | −4.776% | Reference |
+| In-stock historical average | 40.740% | −3.015% | −4.44% |
+| **Gradient boosting** | **35.548%** | **−1.045%** | **+8.87%** |
 
-Use a feature branch in gleaminary-web. Copy only the generated HTML to public/lab/forecast/index.html, link to /lab/forecast/index.html from Selected work, and check the site security policy permits the embedded script on preview. If it blocks inline scripts, move the script into its own local JS file. Keep raw files outside the site and retain source credits. Review on the Surface before merging.
+The [all-weeks scores](output/scores.csv) pool errors across observations. Relative changes use the [daily aggregates](output/forecast.csv) before score rounding. Negative reductions indicate higher error. Gradient boosting lowered WAPE by **3.459 percentage points** against the reference and had the lowest WAPE in each week.
+
+## Interactive dashboard
+
+1. Open [Gleaminary-Forecast.html](output/Gleaminary-Forecast.html) on GitHub and choose **Download raw file**. With a local checkout, use the file in `output/` directly.
+2. Open the saved HTML in a browser. The data and scripts are embedded. Only external source links require internet access.
+3. In **Forecast review**, select a week, stockout group and model to compare daily totals, WAPE and bias. **Inspect June 19 miss** restores the full population for that week and selects gradient boosting.
+4. Use **Export daily scores** to save the filtered rows for **all four models**. In **Stockout investigation**, compare two selected Tuesday sales declines, one with 12 recorded stockout hours and one with none.
+
+## System architecture
+
+The diagram shows the local workflow implemented in [build.py](build.py). The dashboard calculates filtered metrics from embedded aggregates independently of the SQL summary.
+
+```mermaid
+flowchart TD
+    A["FreshRetailNet-50K train and eval Parquet"] --> B["Download missing files and verify SHA-256"]
+    B --> C["Read five fields and validate the daily panel"]
+    C --> D["Build trailing 28-day features at each origin"]
+    D --> E["Three weekday baselines"]
+    D --> F["Fit gradient boosting once on four training weeks"]
+    D --> G["Predict with frozen model and refreshed features"]
+    F --> G
+    E --> H["Score five weekly forecasts by store, product and day"]
+    G --> H
+    C --> I["Observed sales and realized outage groups"]
+    I --> H
+    H --> J["Aggregate by week, day, outage and model"]
+    J --> K["forecast.csv"]
+    J --> L["SQLite forecast table"]
+    L --> M["score.sql aggregates by week and across weeks"]
+    M --> N["scores.csv"]
+    J --> O["Standalone HTML dashboard"]
+    P["template.html and two selected cases"] --> O
+```
+
+## Dataset
+
+Yangyang Wang et al. (2025) published [FreshRetailNet-50K](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [research paper](https://arxiv.org/abs/2505.16319) describes the dataset and censored demand. Gleaminary selected fields and examples, engineered features, fitted the model and produced the forecasts, aggregates and dashboard. No endorsement is implied.
+
+Store and product identifiers are anonymized. Sales are quantities scaled by a common coefficient. The normalized values support comparisons within this dataset but cannot directly determine case quantities or revenue. Stockout hours count time out of stock between 06:00 and 22:00. A zero count says nothing about availability outside that window.
+
+## Forecasting methodology
+
+### Four approaches
+
+Every Wednesday origin marks the first day of a seven-day forecast. All seven predictions use the same preceding 28 days. For example, the June 19 forecast uses May 22 through June 18, even for its final target on June 25.
+
+| Model label in the outputs | How the forecast is made |
+| --- | --- |
+| `Last week` | Repeat sales from the matching weekday one week earlier. |
+| `4-week average` | Average the four preceding observations for that weekday. |
+| `In-stock average` | Average matching weekdays with zero recorded stockout hours. Fall back to all four if none qualify. |
+| `Gradient boosting` | Predict scaled sales from ten sales, availability and calendar features, then convert back to normalized sales. |
+
+### Training and prediction
+
+- NumPy samples 10,000 series without replacement using seed 27. The same series supply four training weeks beginning May 1, 8, 15 and 22, 2024. Targets span May 1–28, giving 280,000 training examples.
+- For each series and origin, the scale is mean daily sales over the prior 28 days plus 0.1. The pipeline divides five features by this scale — the three baseline values, the last seven days' mean and the 28-day standard deviation. The other five inputs are the scale itself, three historical stockout features and the day offset. The [feature definitions](docs/data-dictionary.md#model-inputs) give the exact order.
+- Scikit-learn's `HistGradientBoostingRegressor` fits sales divided by scale, with scale as the sample weight. The explicit settings are `max_iter=75`, `max_leaf_nodes=20`, `learning_rate=0.09`, `random_state=27` and `early_stopping=False`. Predictions are multiplied by scale and clipped at zero from below.
+
+### Rolling evaluation
+
+Time-based backtesting preserves the sequence of a weekly planning decision. A random split could let later observations inform earlier forecasts. The fitted parameters remain frozen. Each Wednesday, the pipeline refreshes features using only completed days, including earlier evaluation weeks as they become available.
+
+| Forecast origin in 2024 | Target dates, inclusive | Source of actuals |
+| --- | --- | --- |
+| May 29 | May 29 – June 4 | `train` |
+| June 5 | June 5–11 | `train` |
+| June 12 | June 12–18 | `train` |
+| June 19 | June 19–25 | `train` |
+| June 26 | June 26 – July 2 | `eval` |
+
+Future sales and outages never enter the features. Weather and discounts are unused. Target-day stockout hours group results **after prediction**. Membership can change daily. The two dashboard cases were selected after evaluation for illustration.
+
+## Evaluation metrics
+
+For one model and a common set of store–product days, let $y_i$ be recorded sales and $f_i$ the forecast. Each observation contributes once. Training weights do not apply to scoring.
+
+**Weighted absolute percentage error (WAPE)** measures absolute error relative to total sales. Lower is better.
+
+$$
+\mathrm{WAPE} = 100 \times \frac{\sum_i |f_i-y_i|}{\sum_i y_i}
+$$
+
+**Signed forecast bias** measures the net shortfall or excess. Negative values mean underforecasting. Positive values mean overforecasting. Overestimates at some stores can cancel shortfalls at others, so near-zero bias can coexist with substantial WAPE.
+
+$$
+\mathrm{Bias} = 100 \times \frac{\sum_i (f_i-y_i)}{\sum_i y_i}
+$$
+
+**Relative error reduction** compares model WAPE $W_m$ with reference WAPE $W_b$ on the same observations. Positive values indicate improvement.
+
+$$
+\mathrm{Reduction} = 100 \times \frac{W_b-W_m}{W_b}
+$$
+
+All three results are percentages. A zero denominator makes the corresponding metric undefined. Sum absolute errors computed at the store–product–day level before dividing. Averaging daily percentages or taking the absolute difference of totals changes the metric.
+
+## Business insights
+
+| Observed evidence | What to investigate before acting |
+| --- | --- |
+| All four methods underforecast June 19–25. Gradient boosting had **−9.598% bias**, about **9.6% below recorded sales**, despite the week's lowest WAPE. | If supply followed the forecast closely, stores could face shortages. Check orders, promotion timing and inbound stock before changing production. The scores alone cannot establish a cause. |
+| Across all weeks, gradient boosting had **−14.877% bias** on days with 1–3 stockout hours and **+7.276%** on days with 4+ hours. | The product and store mix differs across groups. Compare the same items and weekdays against hourly availability before interpreting a gap as lost demand. |
+| The in-stock average had higher WAPE than the four-week average. | One hypothesis is that excluding stockout days removes busy days disproportionately. Test that hypothesis on comparable histories before using the filtered average for replenishment. |
+
+## Technology stack
+
+| Technology | Role |
+| --- | --- |
+| Python 3.12 | Orchestrates downloads, checksums, modeling and file generation. |
+| Pandas and PyArrow | Read selected Parquet fields, validate and sort the panel, and write reporting tables. |
+| NumPy | Samples series and computes historical windows, forecasts and errors. |
+| scikit-learn | Fits and applies histogram-based gradient boosting. |
+| SQLite and SQL | Store the aggregate fact table and calculate weekly and pooled scores. |
+| HTML, CSS and JavaScript | Render the offline dashboard, charts, filters and CSV export. |
+| DAX | Defines Power BI measures for WAPE and signed bias. |
+| Playwright and Chromium | Run optional dashboard checks. |
+
+## Repository structure
+
+| Tracked path | Purpose |
+| --- | --- |
+| [README.md](README.md), [AGENTS.md](AGENTS.md), [docs/data-dictionary.md](docs/data-dictionary.md) | Project guide, engineering standards and field definitions |
+| [build.py](build.py), [requirements.txt](requirements.txt), [.gitignore](.gitignore) | Pipeline, pinned dependencies and local file exclusions |
+| [score.sql](score.sql), [measures.dax](measures.dax) | SQL benchmark and Power BI calculations |
+| [template.html](template.html), [test_browser.py](test_browser.py) | Dashboard source and browser checks |
+| [output/forecast.csv](output/forecast.csv), [output/scores.csv](output/scores.csv), [output/Gleaminary-Forecast.html](output/Gleaminary-Forecast.html) | Generated reports included in the repository |
+
+The local environment `.venv/`, cached inputs `raw/train.parquet` and `raw/eval.parquet`, and generated database `output/forecast.sqlite` are ignored by Git.
+
+## Installation and reproduction
+
+From the repository root in Windows PowerShell, use Python 3.12 to create a local environment. If the Windows launcher cannot find 3.12, verify `python --version` reports 3.12 and use `python -m venv .venv` for the first command.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe build.py
+Start-Process -FilePath .\output\Gleaminary-Forecast.html
+```
+
+The first build needs internet access to download [both Parquet files](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K/tree/main/data) (about 115 MB). The script downloads only missing files and verifies both SHA-256 digests on every run. Investigate a mismatch before replacing a file or changing a digest. Keep Python assertions enabled. Once packages and inputs are available, the build runs offline and rewrites the CSVs, SQLite table and HTML.
+
+### Optional browser checks
+
+Playwright and its Chromium binary are separate from the pipeline dependencies. With the generated reports in place, run the following in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install playwright
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe test_browser.py
+```
+
+The script accepts `CHROME_BIN` for a browser executable. It checks page width at five viewport sizes, WAPE against the score file, the June 19 shortcut, outage filters and export length.
+
+## Power BI and Excel integration
+
+Import [forecast.csv](output/forecast.csv) as UTF-8, comma-delimited data. **Select one model before summing actuals or observation counts.** Each model repeats the same sales and counts, so an unfiltered total quadruples both.
+
+- **Power BI** — Name the table `forecast`. Create `WAPE` and `Forecast Bias` separately from [measures.dax](measures.dax) and format as percentages. Each divides a summed error by summed actuals and returns blank unless one model is in context. Use a single-select model slicer for totals or a model axis for comparisons.
+- **Excel** — Use **Data → From Text/CSV**. Put models on PivotTable rows and sum `abs_error`, `error` and `actual`. Divide each error sum by the actual sum outside the pivot, format as percentages and disable grand totals across models.
+- **Reconciliation** — With all outage groups selected, compare full weeks and the pooled result to [scores.csv](output/scores.csv). Its percentage values are already multiplied by 100. Keep the summary separate from the daily facts.
+
+The Power BI semantic model, Power BI dashboard and advanced Excel workbook are planned deliverables.
+
+## Limitations
+
+- The 97-day panel covers little seasonality. Five evaluation weeks cannot establish performance across annual peaks. Preliminary baseline results had already been examined, so this is an exploratory historical evaluation.
+- Fitting uses 10,000 of the 50,000 series. The evaluation includes sampled series and does not isolate performance on unseen products or locations.
+- Anonymized identifiers and normalized quantities limit operational interpretation. Stockouts censor sales, so a model can improve its sales forecast by anticipating supply constraints. The data do not establish lost orders.
+- The reports contain aggregate results and two illustrative cases. There is no production deployment or live replenishment integration. Effects on service levels, waste and financial performance remain unvalidated.
+
+## Roadmap
+
+All items below are planned.
+
+1. Add automated tests and continuous integration for data integrity, feature timing, scoring and dashboard behavior.
+2. Automate the data pipeline with versioned inputs and dated forecast snapshots. Extend evaluation across seasons and segment demand by sales volume and variability.
+3. Build a Power BI semantic model and dashboard, advanced Excel reporting and a Gleaminary website integration.
+4. Evaluate stockout-adjusted demand estimation and prediction intervals. Test recovery on masked in-stock periods and validate against independent inventory and order records.
+5. Simulate inventory and replenishment policies with lead times, shelf life, service levels and perishable waste. Evaluate AI-assisted exception reports with planner review.
+
+## Author
+
+**Deva Penumaka** · [Portfolio](https://gleaminary.com) · [GitHub](https://github.com/deva-penumaka) · [LinkedIn](https://www.linkedin.com/in/deva-penumaka/)
