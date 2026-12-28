@@ -1,31 +1,19 @@
-"""Exercise the production feature function without running build.py's top level."""
+"""Exercise the production features and prediction path with NumPy only."""
 
-import ast
 import unittest
+from functools import partial
+from unittest.mock import Mock
 
 import numpy as np
 
-from reports import ROOT
-
-
-def load_inputs(sales, hours):
-    # build.py starts downloading and fitting on import. Compile only the
-    # inputs definition and supply its two global arrays from the fixture.
-    path = ROOT / "build.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    definitions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
-    definition = next(node for node in definitions if node.name == "inputs")
-    module = ast.Module(body=[definition], type_ignores=[])
-    namespace = {"np": np, "sales": sales, "hours": hours}
-    exec(compile(module, str(path), "exec"), namespace)
-    return namespace["inputs"]
+from build import inputs, predict_week
 
 
 class FeatureTests(unittest.TestCase):
     def setUp(self):
         self.sales = np.arange(97, dtype=float).reshape(1, 97)
         self.hours = np.zeros_like(self.sales, dtype=int)
-        self.inputs = load_inputs(self.sales, self.hours)
+        self.inputs = partial(inputs, self.sales, self.hours)
         self.origin = 62  # First evaluation Wednesday.
 
     def snapshot(self):
@@ -59,8 +47,8 @@ class FeatureTests(unittest.TestCase):
         hours = np.zeros_like(sales, dtype=int)
         sales[:, 34:] = 1000
         hours[:, 34:] = 16
-        inputs = load_inputs(sales, hours)
-        features, scales, baselines = inputs(34, np.array([2, 0]))
+        sampled_inputs = partial(inputs, sales, hours)
+        features, scales, baselines = sampled_inputs(34, np.array([2, 0]))
         self.assertEqual(features.shape, (14, 10))
         np.testing.assert_allclose(scales[:, 0], [8.1, 2.1])
         np.testing.assert_array_equal(features[:, 6:9], 0)
@@ -100,3 +88,9 @@ class FeatureTests(unittest.TestCase):
         features, scale, *_ = self.snapshot()
         np.testing.assert_allclose(scale, 0.1)
         self.assertTrue(np.isfinite(features).all())
+
+    def test_prediction_rescaling_and_clipping(self):
+        model = Mock()
+        model.predict.return_value = np.array([-1, 0, 1, 2, 3, 4, 5])
+        predictions = predict_week(model, self.sales, self.hours, self.origin)
+        np.testing.assert_allclose(predictions[3], [[0, 0, 47.6, 95.2, 142.8, 190.4, 238]])

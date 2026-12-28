@@ -154,6 +154,7 @@ All three results are percentages. A zero denominator makes the corresponding me
 | --- | --- |
 | [README.md](README.md), [AGENTS.md](AGENTS.md), [docs/data-dictionary.md](docs/data-dictionary.md) | Project guide, engineering standards and field definitions |
 | [build.py](build.py), [requirements.txt](requirements.txt), [.gitignore](.gitignore) | Pipeline, pinned dependencies and local file exclusions |
+| [warehouse/](warehouse/), [warehouse_tests/](warehouse_tests/), [Power BI model](docs/power-bi-model.md) | Local dimensional warehouse, fixture tests and import guide |
 | [score.sql](score.sql), [measures.dax](measures.dax) | SQL benchmark and Power BI calculations |
 | [template.html](template.html), [test_browser.py](test_browser.py) | Dashboard source and browser checks |
 | [tests/](tests/), [.github/workflows/](.github/workflows/) | Analytical tests, automatic CI and manual full validation |
@@ -192,7 +193,7 @@ The [test suite](tests/) checks CSV schemas, dates, observation counts, shared a
 | [Forecast CI](.github/workflows/ci.yml) | Pull requests targeting `main`, pushes to `main` and manual runs | Checks syntax and runs the lightweight suite using the tracked reports. No raw data download or model fitting. |
 | [Full forecast validation](.github/workflows/full-validation.yml) | Manual dispatch only | Installs the pipeline dependencies, preserves the reference reports on the runner, runs the full backtest and tests the regenerated reports. Compares counts and published scores exactly and daily quantities within 0.000001 normalized units. No results are committed or uploaded. |
 
-Because importing `build.py` starts a build, the lightweight tests compile only its `inputs` function against synthetic sales and stockout histories. These tests cannot verify the entire training schedule or reconstruct individual errors from aggregates. Neither workflow exercises Power BI, Excel or browser interactions. The [benchmark expectations](tests/test_reporting.py) apply to the current data and model. Review any changes alongside the regenerated reports.
+The lightweight tests import the shared feature and prediction functions from `build.py` without downloading data or fitting a model. They use synthetic histories and a stub predictor. Neither workflow exercises the separate warehouse, Power BI, Excel or browser interactions. The [benchmark expectations](tests/test_reporting.py) apply to the current data and model. Review any changes alongside the regenerated reports.
 
 ### Optional browser checks
 
@@ -205,6 +206,22 @@ Playwright and its Chromium binary are separate from the pipeline dependencies. 
 ```
 
 The script accepts `CHROME_BIN` for a browser executable. It checks page width at five viewport sizes, WAPE against the score file, the June 19 shortcut, outage filters and export length.
+
+## Local dimensional warehouse
+
+Use the [Power BI model guide](docs/power-bi-model.md) for store, product and category analysis. With the pinned environment and both verified Parquet inputs already available in `raw/`, regenerate the warehouse offline from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m warehouse.build_warehouse
+```
+
+The builder shares the frozen backtest and leaves the tracked reports unchanged. It publishes five dimensions, 4,850,000 sales rows and 7,000,000 model predictions as compressed Parquet in Git-ignored `output/powerbi/` after reconciling all 420 daily aggregates and 24 scores. Check `manifest.json` and `quality-report.json` before refreshing. Use FactSales for history and filter FactForecast to one model per calculation.
+
+Run the separate synthetic warehouse suite with the pipeline dependencies. No raw inputs are needed for these tests.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s warehouse_tests -v
+```
 
 ## Power BI and Excel integration
 
