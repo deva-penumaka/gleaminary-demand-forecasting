@@ -16,7 +16,7 @@ The pipeline predicts **recorded daily sales**. All sales, forecasts and errors 
 
 Yangyang Wang et al. (2025), [FreshRetailNet-50K dataset and schema](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K), [research paper](https://arxiv.org/abs/2505.16319), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Gleaminary selected five fields, generated predictors and forecasts, aggregated scores and selected examples. No endorsement is implied.
 
-The build reads the same fields from `raw/train.parquet` (4,500,000 rows) and `raw/eval.parquet` (350,000 rows). The source split is separate from the model fitting window. The final seven days come from `eval`. Types below follow the published schema.
+The reporting build reads the same five fields from `raw/train.parquet` (4,500,000 rows) and `raw/eval.parquet` (350,000 rows). The source split is separate from the model fitting window. The final seven days come from `eval`. Types below follow the published schema. The [local dimensional warehouse](#local-dimensional-warehouse) reads extra attributes for analysis.
 
 | Field | Source type | Meaning and use | Limitation |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ The build reads the same fields from `raw/train.parquet` (4,500,000 rows) and `r
 
 ## Model inputs
 
-For a Wednesday origin at index `t`, `inputs(t, idx)` selects the prior 28 days using the half-open slice `[t-28, t)`. The sales array `a` and outage array `b` each have four weeks by seven days per series. Day offset `j` runs from 0 (Wednesday) to 6 (Tuesday). A matching weekday means column `j` across these four weeks.
+For a Wednesday origin at index `t`, `inputs(sales, hours, t, idx)` selects the prior 28 days using the half-open slice `[t-28, t)`. The sales array `a` and outage array `b` each have four weeks by seven days per series. Day offset `j` runs from 0 (Wednesday) to 6 (Tuesday). A matching weekday means column `j` across these four weeks.
 
 The matrix has **ten numeric columns** in the following order. These names describe expressions in the code. The columns have no exported headers. NumPy stacks the features as floating-point values.
 
@@ -59,6 +59,44 @@ The following values exist in memory at the store–product–target day level. 
 | `y` | Float, normalized sales | Observed `sale_amount` on target day | Shared across models. |
 | `h` | Integer, hours | Target-day `stock_hour6_22_cnt` | Used retrospectively for grouping, never as a predictor for that day. |
 | `delta` | Float, normalized sales | One model's prediction minus `y` | Signed. Take the absolute value before aggregating to retain the magnitude of every miss. |
+
+## Local dimensional warehouse
+
+The [warehouse](../warehouse/) derives two facts and five dimensions from the verified inputs and shared predictions. See the [Power BI model](power-bi-model.md) for relationships, refresh steps and DAX.
+
+### Profile of the pinned inputs
+
+Both files have the same 19 fields. Train spans March 28 – June 25, 2024 (90 dates) and eval spans June 26 – July 2 (7 dates). Both contain the same 50,000 store–product pairs. Profiling found no nulls in any column or list element and no non-finite floating-point values. Recorded normalized sales range from 0 to 49.9. Outage counts cover 0 through 16 hours.
+
+| Additional source fields | Arrow type | Profile and treatment |
+| --- | --- | --- |
+| `city_id`, `management_group_id` | int64 | 18 cities and 7 management groups. Each of 898 stores maps to one city. Management group is omitted. |
+| `first_category_id`, `second_category_id`, `third_category_id` | int64 | 32, 84 and 233 distinct IDs. Each of 865 products has one path. Each lower category has one parent. |
+| `holiday_flag`, `activity_flag` | int32 | Both binary. Holiday is constant per date (33 flagged dates). Activity is retained at source row grain (1,818,285 flagged rows). No event names inferred. |
+| `discount` | float64 | 2,773 distinct values, range 0–1.088. Train has 16,039 zeros and 34 above one. Eval has 1,300 zeros and none above one. |
+| `hours_sale`, `hours_stock_status` | list of float64, list of int64 | Hourly lists omitted from the daily model. |
+| `precpt`, `avg_temperature`, `avg_humidity`, `avg_wind_level` | float64 | Constant within each store–date but can vary within city–date. Omitted because the units and interpretation have not been verified. |
+
+DiscountRaw preserves all **17,339 zeros and 34 values above one** without clipping. The meaning of zero, the reference price and the interpretation of values above one are uncertain. Avoid converting the field to a percentage saved or using it to infer revenue. No additional source fields enter the forecasting features.
+
+### Column reference
+
+| Table | Fields | Definition |
+| --- | --- | --- |
+| DimDate | DateKey, Date | Integer YYYYMMDD and date32 calendar day. |
+| DimDate | Year, Quarter, MonthNumber, MonthName, YearMonth, DayOfMonth | Calendar year, quarter 1–4, month 1–12, full name, YYYY-MM text and calendar day number. |
+| DimDate | DayOfWeekNumber, DayOfWeekName, WeekStartDate, ISOWeekNumber, IsWeekend | Monday 1 through Sunday 7, day name, Monday date, ISO week and Saturday/Sunday flag. |
+| DimDate | HolidayFlag, IsEvaluationPeriod, ForecastEvaluationWeekStart | Source holiday indicator, May 29 – July 2 inclusive flag and Wednesday origin date. Only the last field is nullable, on the 62 earlier dates. |
+| DimProduct | ProductKey, ProductID, ProductLabel, FirstCategoryID, SecondCategoryID, ThirdCategoryID | Source ID plus one, original ID, “Product” with original ID and three original category levels. |
+| DimStore | StoreKey, StoreID, CityID, StoreLabel, CityLabel | Store ID plus one, original IDs and anonymized “Store” and “City” labels with those IDs. |
+| DimModel | ModelKey, ModelName, ModelFamily, IsBaseline, DisplayOrder, Description | Keys and order 1 Last week, 2 4-week average, 3 In-stock average, 4 Gradient boosting. Family groups methods, the first three are baselines, and descriptions summarize the methods. |
+| DimAvailability | AvailabilityKey, AvailabilityLabel, DisplayOrder | Keys and order 1 No recorded outage, 2 1–3 hours, 3 4+ hours. Based on the realized day. |
+| Both facts | DateKey, StoreKey, ProductKey, AvailabilityKey, ActualSales | Calendar or target date and conformed keys, with float64 recorded normalized sales. The first three identify each FactSales row. |
+| FactSales | StockoutHours, DiscountRaw, ActivityFlag | Daily 06:00–22:00 outage count, unchanged float64 discount and boolean source activity. |
+| FactForecast | ModelKey, ForecastOriginDateKey, ForecastHorizonDay | Model completes the target date, store and product key. Origin is integer YYYYMMDD. Horizon is target minus origin in days plus one (1–7). |
+| FactForecast | ForecastSales, SignedError, AbsoluteError | Float64 prediction, prediction minus actual and its absolute value, all before aggregation. ActualSales repeats once per model. |
+
+Store, product and date keys use int32. Model and availability keys in facts, hours and horizon use int8. Other integer dimension fields use int64. Flags are boolean, dates are date32 and labels are text.
 
 ## Daily reporting facts
 

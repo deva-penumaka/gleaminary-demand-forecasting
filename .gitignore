@@ -15,6 +15,10 @@ __pycache__/
 # Generated database
 output/*.sqlite
 
+# Local analytical tables and sibling build / rollback directories
+/output/powerbi/
+/output/.powerbi-*/
+
 # Duplicate standalone dashboard
 /Gleaminary-Forecast.html
 
